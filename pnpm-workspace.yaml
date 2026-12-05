@@ -1,0 +1,18 @@
+packages:
+  - frontend
+  - migration
+  - openapi
+  - proto/gen/typescript
+allowBuilds:
+  '@scarf/scarf': true
+  '@tree-sitter-grammars/tree-sitter-yaml': true
+  core-js-pure: true
+  esbuild: true
+  tree-sitter: true
+  tree-sitter-json: true
+minimumReleaseAgeExclude:
+  - '@mantine/core@10.0.0-alpha.0'
+  - '@mantine/hooks@10.0.0-alpha.0'
+  - '@mantine/modals@10.0.0-alpha.0'
+  - '@mantine/notifications@10.0.0-alpha.0'
+  - '@mantine/store@10.0.0-alpha.0'

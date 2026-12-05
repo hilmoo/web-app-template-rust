@@ -1,0 +1,162 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: Rust (format, clippy, boundaries, test, build)
+    runs-on: ubuntu-latest
+    env:
+      SQLX_OFFLINE: "true"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: 1.99.1
+          components: rustfmt, clippy
+
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+      - name: Lint (clippy)
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+      - name: Check import boundaries
+        run: |
+          bash core/scripts/check-boundaries.sh
+          bash core/scripts/check-boundaries.test.sh
+
+      - name: Test
+        run: cargo test --workspace
+
+      - name: Build
+        run: cargo build --workspace
+
+  sqlx:
+    name: sqlx (migrations, offline data, integration tests)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: web-app-template
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/web-app-template
+      SECRET: ci-secret
+      SERVICE_SECRET: ci-service-secret
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: 1.99.1
+          components: rustfmt, clippy
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: sqlx-cli@0.9.1
+
+      - name: Apply migrations
+        env:
+          SQLX_OFFLINE: "true"
+        run: cargo run -p web-app-template-core -- migrate up
+
+      - name: Check sqlx offline data
+        working-directory: core
+        run: cargo sqlx prepare --check -- --all-targets --all-features
+
+      - name: Integration tests
+        run: cargo test -p web-app-template-core --features integration
+
+  ts:
+    name: TypeScript lint & format (${{ matrix.package }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [frontend, migration]
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/setup@v3
+
+      - run: pnpm install --frozen-lockfile
+        working-directory: .
+
+      # Type-aware lint resolves `proto/*` imports from the generated dist, which isn't committed.
+      - name: Build proto package
+        run: pnpm --filter proto build
+        working-directory: .
+
+      # oxlint/oxfmt are installed via devbox locally, not as package deps.
+      # Versions are pinned to match devbox.jsonc (renovate keeps them in sync).
+      # tsgolint powers type-aware rules (e.g. typescript/no-deprecated) and is found on PATH.
+      - name: Lint (oxlint)
+        run: pnpm dlx --package oxlint@1.88.0 --package oxlint-tsgolint@7.0.2004 oxlint
+
+      - name: Check formatting (oxfmt)
+        run: pnpm dlx oxfmt@0.73.0 --check
+
+  frontend:
+    name: Frontend (typecheck, test, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/setup@v3
+
+      - run: pnpm install --frozen-lockfile
+
+      # proto/gen/typescript/dist is generated, not committed.
+      - name: Build proto package
+        run: pnpm --filter proto build
+
+      - name: Test
+        working-directory: frontend
+        run: pnpm test
+
+      - name: Build
+        working-directory: frontend
+        run: pnpm build
+
+  docker:
+    name: Docker build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build image
+        run: docker build .
+
+  ci-ok:
+    name: CI OK
+    runs-on: ubuntu-latest
+    if: always()
+    needs: [rust, sqlx, ts, frontend, docker]
+    steps:
+      - name: Fail if any required job did not succeed
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: exit 1

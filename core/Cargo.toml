@@ -1,0 +1,52 @@
+[package]
+name = "web-app-template-core"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "main"
+path = "src/main.rs"
+
+[features]
+default = []
+dev = []
+integration = []
+
+[dependencies]
+anyhow.workspace = true
+argon2.workspace = true
+async-trait.workspace = true
+axum.workspace = true
+base64.workspace = true
+buffa.workspace = true
+buffa-types.workspace = true
+bytes.workspace = true
+chrono.workspace = true
+clap.workspace = true
+connectrpc.workspace = true
+connectrpc-reflection.workspace = true
+cookie.workspace = true
+futures-util.workspace = true
+hmac.workspace = true
+http.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+proto = { path = "../proto/gen/rust" }
+rand.workspace = true
+rust-embed.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
+subtle.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tower.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

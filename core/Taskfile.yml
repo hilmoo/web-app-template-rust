@@ -1,0 +1,107 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: "3"
+
+tasks:
+  default:
+    desc: Watch for changes and run the development environment
+    cmd: watchexec
+      -w
+      src
+      -r
+      --stop-signal
+      SIGINT
+      --stop-timeout
+      15s
+      --shell
+      sh
+      --
+      "cargo build --features dev && (fuser -k 8080/tcp >/dev/null 2>&1; exec ../target/debug/main serve)"
+    env:
+      DATA_DIR: "../data"
+
+  build:
+    desc: Build the production binary, embedding frontend/dist (run `task frontend:build` first; the root `task build` does both)
+    cmds:
+      - rm -rf src/app/dist
+      - cp -r ../frontend/dist src/app/dist
+      - cargo build --release --locked -p web-app-template-core
+    env:
+      SQLX_OFFLINE: "true"
+
+  lint:
+    desc: Run linters
+    cmds:
+      - cargo clippy --fix --allow-dirty --all-targets --all-features -p web-app-template-core
+      - task: lint:boundaries
+
+  lint:check:
+    desc: Lint without modifying files
+    cmds:
+      - cargo clippy --all-targets --all-features -p web-app-template-core -- -D warnings
+      - task: lint:boundaries
+
+  lint:boundaries:
+    desc: Check the import boundaries between layers and features
+    cmds:
+      - bash scripts/check-boundaries.sh
+
+  fmt:
+    desc: Format Rust code
+    cmds:
+      - cargo fmt -p web-app-template-core
+
+  fmt:check:
+    desc: Check formatting without modifying files
+    cmds:
+      - cargo fmt --check -p web-app-template-core
+
+  gen:
+    desc: Generate sqlx offline query data
+    cmds:
+      - task: sqlx-prepare
+
+  sqlx-prepare:
+    desc: Refresh .sqlx from the queries in the code (needs DATABASE_URL and an up-to-date schema)
+    cmds:
+      - cargo sqlx prepare -- --all-targets --all-features
+
+  migrate-up:
+    desc: Run database migrations
+    cmds:
+      - cargo run -- migrate up
+
+  migrate-up-to:*:
+    desc: Run database migrations up to a specific version
+    vars:
+      VERSION: "{{index .MATCH 0}}"
+    cmds:
+      - cargo run -- migrate up-to {{.VERSION}}
+
+  migrate-status:
+    desc: Show current database migration version
+    cmds:
+      - cargo run -- migrate version
+
+  migrate-force:*:
+    desc: Mark a migration version as applied and clear its failed state
+    vars:
+      VERSION: "{{index .MATCH 0}}"
+    cmds:
+      - cargo run -- migrate force {{.VERSION}}
+
+  test:
+    desc: Run unit tests
+    cmds:
+      - cargo test -p web-app-template-core
+      - bash scripts/check-boundaries.test.sh
+
+  test:integration:
+    desc: Run unit and integration tests (needs a running Postgres)
+    cmds:
+      - cargo test -p web-app-template-core --features integration
+
+  compile:
+    desc: Type-check everything without producing a binary
+    cmds:
+      - cargo check -p web-app-template-core --all-targets --all-features

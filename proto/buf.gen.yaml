@@ -1,0 +1,28 @@
+version: v2
+inputs:
+  - directory: registry
+plugins:
+  # Rust
+  - local: protoc-gen-buffa
+    out: gen/rust/src/generated/buffa
+    strategy: all
+    opt:
+      - views=true
+      - json=true
+  - local: protoc-gen-buffa-packaging
+    out: gen/rust/src/generated/buffa
+    strategy: all
+  - local: protoc-gen-connect-rust
+    out: gen/rust/src/generated/connect
+    opt:
+      - buffa_module=crate::messages
+      - gate_client_feature
+  - local: protoc-gen-buffa-packaging
+    out: gen/rust/src/generated/connect
+    strategy: all
+    opt:
+      - filter=services
+
+  # TypeScript
+  - local: protoc-gen-es
+    out: gen/typescript/src

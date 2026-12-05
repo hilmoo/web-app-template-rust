@@ -1,0 +1,37 @@
+{
+  "$schema": "https://raw.githubusercontent.com/jetify-com/devbox/0.23.0/.schema/devbox.schema.json",
+  "packages": [
+    // language runtimes
+    "rustc@1.99.1",
+    "cargo@1.99.1",
+    "clippy@1.99.1",
+    "rustfmt@1.99.1",
+    "rust-analyzer@2026-11-23",
+    "github:NixOS/nixpkgs/nixpkgs-unstable#rustPlatform.rustLibSrc",
+    "nodejs@24.22.2",
+    "pnpm@12.9.0",
+    // rust tools
+    "sqlx-cli@0.9.1",
+    // node tools
+    "oxlint@1.86.0",
+    "oxfmt@0.68.0",
+    "tsgolint@7.0.2003",
+    "typescript@7.0.2",
+    "tsx@4.23.12",
+    // protoc tools
+    "protobuf@35.1",
+    "protoc-gen-es@2.12.0",
+    "buf@1.73.0",
+    // other tools
+    "openapi-generator-cli@7.26.0",
+    "watchexec@2.5.1",
+    "zellij@0.45.1",
+    "lefthook@2.1.15"
+  ],
+  "env": {
+    "VACUUM": "openapi/.spectral.yaml",
+    "RUST_SRC_PATH": "$DEVBOX_PROJECT_ROOT/.devbox/nix/profile/default",
+    "SQLX_OFFLINE": "true"
+  },
+  "env_from": ".env"
+}

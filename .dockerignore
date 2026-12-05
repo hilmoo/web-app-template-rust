@@ -1,0 +1,12 @@
+.git
+.devbox
+.devcontainer
+.github
+.vscode
+.env
+**/node_modules
+target
+frontend/dist
+core/src/app/dist
+frontend/.tanstack
+data

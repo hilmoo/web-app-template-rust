@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: "3"
+
+tasks:
+  default:
+    desc: Buf generate (Rust + TypeScript)
+    cmds:
+      - rm -rf gen/rust/src/generated gen/rust/src/validate.rs gen/rust/descriptor.binpb
+      - rm -rf gen/typescript/src
+      - rm -rf gen/typescript/dist
+      - buf generate
+      - buf build registry -o gen/rust/descriptor.binpb
+      - task: gen-rust-validate
+      - cargo fmt -p proto
+      - task: build-typescript
+
+  gen-rust-validate:
+    desc: "Generate Rust validation impls from @gotags validate comments"
+    cmds:
+      - cargo run -q -p gen-validate -- registry gen/rust/src/validate.rs
+
+  build-typescript:
+    desc: build typescript code
+    dir: gen/typescript
+    cmds:
+      - pnpm run build
