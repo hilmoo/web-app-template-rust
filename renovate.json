@@ -36,11 +36,19 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "pnpm version pinned in the Dockerfile (keep in sync with devbox.jsonc)",
-      "managerFilePatterns": ["/(^|/)Dockerfile$/"],
-      "matchStrings": ["ARG PNPM_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)\\s"],
+      "description": "pnpm: Dockerfile, devbox.jsonc and package.json devEngines (installed in CI by pnpm/setup) are one dependency; versions come from nixhub so devbox can always install them",
+      "managerFilePatterns": [
+        "/(^|/)Dockerfile$/",
+        "/(^|/)devbox\\.jsonc?$/",
+        "/^package\\.json$/"
+      ],
+      "matchStrings": [
+        "ARG PNPM_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)\\s",
+        "\"pnpm@(?<currentValue>\\d+\\.\\d+\\.\\d+)\"",
+        "\"name\": \"pnpm\",\\s*\"version\": \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+      ],
       "depNameTemplate": "pnpm",
-      "datasourceTemplate": "npm"
+      "datasourceTemplate": "devbox"
     },
     {
       "customType": "regex",
@@ -77,15 +85,37 @@
     },
     {
       "customType": "regex",
-      "description": "Rust toolchain pinned in the Dockerfile and the CI workflow (keep in sync with the rust packages in devbox.jsonc)",
-      "managerFilePatterns": ["/(^|/)Dockerfile$/", "/^\\.github/workflows/.+\\.ya?ml$/"],
+      "description": "Rust toolchain: Dockerfile, CI workflow and devbox.jsonc are one dependency so they update in a single PR",
+      "managerFilePatterns": [
+        "/(^|/)Dockerfile$/",
+        "/^\\.github/workflows/.+\\.ya?ml$/",
+        "/(^|/)devbox\\.jsonc?$/"
+      ],
       "matchStrings": [
         "toolchain: (?<currentValue>\\d+\\.\\d+\\.\\d+)\\s",
-        "ARG RUST_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)\\s"
+        "ARG RUST_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)\\s",
+        "\"(?:rustc|cargo|clippy|rustfmt)@(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
       ],
       "depNameTemplate": "rust",
-      "packageNameTemplate": "rust-lang/rust",
-      "datasourceTemplate": "github-releases"
+      "packageNameTemplate": "rustc",
+      "datasourceTemplate": "devbox"
+    },
+    {
+      "customType": "regex",
+      "description": "Node.js: Dockerfile, devbox.jsonc and package.json devEngines (installed in CI by pnpm/setup) are one dependency",
+      "managerFilePatterns": [
+        "/(^|/)Dockerfile$/",
+        "/(^|/)devbox\\.jsonc?$/",
+        "/^package\\.json$/"
+      ],
+      "matchStrings": [
+        "ARG NODE_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)\\s",
+        "\"nodejs@(?<currentValue>\\d+\\.\\d+\\.\\d+)\"",
+        "\"name\": \"node\",\\s*\"version\": \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "depNameTemplate": "node",
+      "packageNameTemplate": "nodejs",
+      "datasourceTemplate": "devbox"
     },
     {
       "customType": "regex",
@@ -224,10 +254,32 @@
       "schedule": ["before 6am on the first day of the month"]
     },
     {
-      "description": "Runtime/toolchain versions (Rust, Node, pnpm) need a human look",
-      "matchPackageNames": ["rust", "rustup", "nodejs", "node", "pnpm", "@types/node"],
+      "description": "Runtime/toolchain versions (Rust, Node, pnpm) are pinned in several files by the custom managers: one PR, human review",
+      "matchPackageNames": ["rust", "rustc", "node", "nodejs", "pnpm"],
       "automerge": false,
       "groupName": "toolchain versions"
+    },
+    {
+      "description": "Other managers would bump the same lines from a different source (docker tags, nixhub) and cause drift; the custom managers own these",
+      "matchManagers": ["devbox", "dockerfile", "npm", "github-actions"],
+      "matchPackageNames": ["rust", "node", "nodejs", "pnpm", "rustc", "cargo", "clippy", "rustfmt"],
+      "enabled": false
+    },
+    {
+      "description": "package.json devEngines node/pnpm are owned by the custom managers",
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["devEngines"],
+      "enabled": false
+    },
+    {
+      "description": "nixhub also lists pre-releases and odd (non-LTS) Node majors; only follow stable releases and even Node majors",
+      "matchPackageNames": ["rust", "rustc", "node", "nodejs", "pnpm"],
+      "allowedVersions": "/^\\d+\\.\\d+\\.\\d+$/"
+    },
+    {
+      "description": "Node: even (LTS-track) majors only",
+      "matchPackageNames": ["node", "nodejs"],
+      "allowedVersions": "/^\\d*[02468]\\.\\d+\\.\\d+$/"
     },
     {
       "description": "Dev-only type packages: low noise, automerge",
